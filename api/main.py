@@ -6,6 +6,7 @@ import pandas as pd
 
 from fastapi import FastAPI, HTTPException
 from api.schemas import HousingInput, PredictionResponse
+from src.data.ocean_classifier import predict_ocean_proximity
 
 
 # =====================================================
@@ -79,6 +80,7 @@ def health():
 # 6. ROUTE DE PRÉDICTION
 # =====================================================
 
+
 @app.post(
     "/predict",
     response_model=PredictionResponse
@@ -86,19 +88,39 @@ def health():
 def predict_price(housing: HousingInput):
 
     try:
-        # Conversion des données reçues en DataFrame
-        input_data = pd.DataFrame([housing.model_dump()])
+        # Détermination automatique de ocean_proximity
+        ocean_proximity = predict_ocean_proximity(
+            housing.longitude,
+            housing.latitude
+        )
 
-        # Prétraitement des données
+        # Récupération des huit variables numériques
+        input_data = pd.DataFrame([
+            housing.model_dump()
+        ])
+
+        # Ajout de la catégorie géographique
+        input_data["ocean_proximity"] = ocean_proximity
+
+        # Prétraitement
         processed_data = preprocessor.transform(input_data)
 
-        # Prédiction avec le modèle MLP
+        # Prédiction MLP
         prediction = mlp_model.predict(processed_data)[0]
 
         return PredictionResponse(
             predicted_price=round(float(prediction), 2),
             currency="USD",
-            message="Prédiction réalisée avec succès."
+            message=(
+                "Prédiction réalisée avec succès. "
+                f"Catégorie géographique : {ocean_proximity}"
+            )
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
         )
 
     except Exception as error:

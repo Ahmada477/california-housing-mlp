@@ -40,9 +40,7 @@ class HousingInput(BaseModel):
         description="Revenu médian"
     )
 
-    ocean_proximity: str = Field(
-        description="Proximité de l'océan"
-    )
+    
 
 
 class PredictionResponse(BaseModel):
